@@ -2,7 +2,8 @@
 import React, { useState, useEffect } from 'react';
 import { ShoppingBag, Package, TrendingUp, Clock, RefreshCw } from 'lucide-react';
 import { collection, query, orderBy, getDocs, limit, onSnapshot } from 'firebase/firestore';
-
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, LineChart, Line } from 'recharts';
+import { AlertTriangle } from 'lucide-react';
 // Import your Firebase config - adjust path as needed
 import { db } from '../Firebase/Firebase';
 
@@ -17,12 +18,14 @@ const DashboardPage = () => {
   const [recentOrders, setRecentOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
+const [lowStockProducts, setLowStockProducts] = useState([]);
+const [salesData, setSalesData] = useState([]);
   // Fetch dashboard data
   useEffect(() => {
     const fetchDashboardData = async () => {
       setLoading(true);
       try {
+
         // Fetch all orders
         const ordersQuery = query(
           collection(db, 'orders'),
@@ -39,6 +42,45 @@ const DashboardPage = () => {
         // Fetch products count
         const productsSnapshot = await getDocs(collection(db, 'products'));
         const productsCount = productsSnapshot.size;
+const products = productsSnapshot.docs.map(doc => ({
+  id: doc.id,
+  ...doc.data()
+}));
+// Check for low stock products (threshold: 10 units)
+const lowStock = products.filter(product => 
+  (product.stock || 0) <= 10 && (product.stock || 0) > 0
+);
+setLowStockProducts(lowStock);
+
+// Generate sales chart data (last 7 days)
+const last7Days = Array.from({ length: 7 }, (_, i) => {
+  const date = new Date();
+  date.setDate(date.getDate() - (6 - i));
+  return date.toISOString().split('T')[0];
+});
+
+const salesByDay = last7Days.map(date => {
+  const dayOrders = orders.filter(order => {
+    const orderDate = order.createdAt.toISOString().split('T')[0];
+    return orderDate === date && order.status !== 'cancelled';
+  });
+  
+  const revenue = dayOrders.reduce((sum, order) => {
+    const orderTotal = order.orderSummary?.total || 
+      (order.items || []).reduce((itemSum, item) => 
+        itemSum + ((item.price || 0) * (item.quantity || 1)), 0
+      );
+    return sum + orderTotal;
+  }, 0);
+
+  return {
+    date: new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    revenue: revenue,
+    orders: dayOrders.length
+  };
+});
+
+setSalesData(salesByDay);
 
         // Calculate dashboard stats
         const totalOrders = orders.length;
@@ -94,6 +136,7 @@ const DashboardPage = () => {
         setLoading(false);
       }
     };
+    
 
     fetchDashboardData();
   }, []);
@@ -232,6 +275,55 @@ const DashboardPage = () => {
       </span>
     );
   };
+  
+  const LowStockAlert = () => {
+  if (lowStockProducts.length === 0) return null;
+
+  return (
+    <div className="bg-white rounded-lg border border-orange-200 shadow-sm p-6 mb-8">
+      <div className="flex items-start gap-3 mb-4">
+        <AlertTriangle className="w-6 h-6 text-orange-600 flex-shrink-0 mt-1" />
+        <div>
+          <h3 className="text-lg font-semibold text-gray-900 mb-1">Low Stock Alert</h3>
+          <p className="text-sm text-gray-600">
+            {lowStockProducts.length} product{lowStockProducts.length !== 1 ? 's' : ''} running low on inventory
+          </p>
+        </div>
+      </div>
+      <div className="space-y-2">
+        {lowStockProducts.slice(0, 5).map((product) => (
+          <div key={product.id} className="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
+            <div className="flex items-center gap-3">
+              {product.imageUrl && (
+                <img 
+                  src={product.imageUrl} 
+                  alt={product.name}
+                  className="w-10 h-10 rounded object-cover"
+                />
+              )}
+              <div>
+                <p className="font-medium text-gray-900">{product.name}</p>
+                <p className="text-sm text-gray-600">SKU: {product.id.slice(-8)}</p>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-lg font-bold text-orange-600">{product.stock || 0}</p>
+              <p className="text-xs text-gray-600">units left</p>
+            </div>
+          </div>
+        ))}
+        {lowStockProducts.length > 5 && (
+          <button 
+            onClick={() => window.location.href = '/products'}
+            className="w-full text-sm text-orange-600 hover:text-orange-800 font-medium mt-2"
+          >
+            View all {lowStockProducts.length} low stock products →
+          </button>
+        )}
+      </div>
+    </div>
+  );
+};
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -294,6 +386,64 @@ const DashboardPage = () => {
             color="purple"
           />
         </div>
+
+          {/* Low Stock Alert */}
+            <LowStockAlert />
+
+
+            {/* Sales Analytics */}
+<div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+  {/* Revenue Chart */}
+  <div className="bg-white rounded-lg border shadow-sm p-6">
+    <h2 className="text-lg font-semibold text-gray-900 mb-4">Revenue (Last 7 Days)</h2>
+    {salesData.length > 0 ? (
+      <ResponsiveContainer width="100%" height={250}>
+        <LineChart data={salesData}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+          <YAxis tick={{ fontSize: 12 }} />
+          <Tooltip 
+            formatter={(value) => `₦${value.toLocaleString()}`}
+            contentStyle={{ backgroundColor: 'white', border: '1px solid #ccc' }}
+          />
+          <Line 
+            type="monotone" 
+            dataKey="revenue" 
+            stroke="#10b981" 
+            strokeWidth={2}
+            dot={{ fill: '#10b981', r: 4 }}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    ) : (
+      <div className="h-[250px] flex items-center justify-center text-gray-500">
+        No sales data available
+      </div>
+    )}
+  </div>
+
+  {/* Orders Chart */}
+  <div className="bg-white rounded-lg border shadow-sm p-6">
+    <h2 className="text-lg font-semibold text-gray-900 mb-4">Orders (Last 7 Days)</h2>
+    {salesData.length > 0 ? (
+      <ResponsiveContainer width="100%" height={250}>
+        <BarChart data={salesData}>
+          <CartesianGrid strokeDasharray="3 3" />
+          <XAxis dataKey="date" tick={{ fontSize: 12 }} />
+          <YAxis tick={{ fontSize: 12 }} />
+          <Tooltip 
+            contentStyle={{ backgroundColor: 'white', border: '1px solid #ccc' }}
+          />
+          <Bar dataKey="orders" fill="#3b82f6" radius={[8, 8, 0, 0]} />
+        </BarChart>
+      </ResponsiveContainer>
+    ) : (
+      <div className="h-[250px] flex items-center justify-center text-gray-500">
+        No orders data available
+      </div>
+    )}
+  </div>
+</div>
 
         {/* Recent Orders */}
         <div className="bg-white rounded-lg border shadow-sm">

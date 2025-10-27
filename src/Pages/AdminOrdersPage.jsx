@@ -6,7 +6,7 @@ import { collection, query, orderBy, getDocs, doc, updateDoc, onSnapshot } from 
 // Import your Firebase config - adjust path as needed
 import { db } from '../Firebase/Firebase';
 import { SignatureModal } from '../Components/Pdf_Signature';
-
+import { useSearchParams } from 'react-router-dom';
 
 
 const AdminOrdersPage = () => {
@@ -20,6 +20,9 @@ const [selectedOrderForPDF, setSelectedOrderForPDF] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [updating, setUpdating] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const highlightOrderId = searchParams.get('highlight');
+  const [highlightedOrder, setHighlightedOrder] = useState(null);
 
 
 const generateOrderPDF = (order) => {
@@ -563,7 +566,7 @@ const OrderModal = ({ isOpen, onClose, order }) => {
   const customerEmail = order.userEmail || 'No email provided';
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+    <div className="fixed inset-0 bg-black/[0.5] bg-opacity-50 flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-xl w-full max-w-4xl max-h-[90vh] overflow-y-auto">
         {/* Modal Header */}
         <div className="p-6 border-b border-gray-100 sticky top-0 bg-white rounded-t-xl">
@@ -818,6 +821,31 @@ const OrderModal = ({ isOpen, onClose, order }) => {
       setLoading(false);
     }
   };
+     useEffect(() => {
+    if (highlightOrderId && orders.length > 0) {
+      const orderToHighlight = orders.find(order => order.id === highlightOrderId);
+      if (orderToHighlight) {
+        setHighlightedOrder(highlightOrderId);
+        handleViewOrder(orderToHighlight);
+        
+        // Scroll to the order in the table
+        setTimeout(() => {
+          const orderRow = document.getElementById(`order-${highlightOrderId}`);
+          if (orderRow) {
+            orderRow.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }
+        }, 300);
+        
+        // Clear highlight after 3 seconds
+        setTimeout(() => {
+          setHighlightedOrder(null);
+          setSearchParams({});
+        }, 7000);
+      }
+    }
+  }, [highlightOrderId, orders]);
+
+
 
   // Loading state
   if (loading && orders.length === 0) {
@@ -830,6 +858,8 @@ const OrderModal = ({ isOpen, onClose, order }) => {
       </div>
     );
   }
+
+
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
@@ -903,9 +933,9 @@ const OrderModal = ({ isOpen, onClose, order }) => {
 
         {/* Orders Table */}
         <div className="bg-white rounded-lg border shadow-sm overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-gray-50">
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Order ID</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Customer</th>
@@ -917,55 +947,71 @@ const OrderModal = ({ isOpen, onClose, order }) => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {filteredOrders.map((order) => {
-                  const customerName = `${order.shippingInfo?.firstName || ''} ${order.shippingInfo?.lastName || ''}`.trim() || 'Unknown';
-                  const customerEmail = order.userEmail || 'No email';
-                  
-                  return (
-                    <tr key={order.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+              {filteredOrders.map((order) => {
+                const customerName = `${order.shippingInfo?.firstName || ''} ${order.shippingInfo?.lastName || ''}`.trim() || 'Unknown';
+                const customerEmail = order.userEmail || 'No email';
+                const isHighlighted = highlightedOrder === order.id;
+                
+                return (
+                  <tr 
+                    key={order.id}
+                    id={`order-${order.id}`}
+                    className={`hover:bg-gray-50 transition-all duration-300 ${
+                      isHighlighted 
+                        ? 'bg-blue-100 ring-2 ring-blue-500 ring-inset' 
+                        : ''
+                    }`}
+                  >
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      <div className="flex items-center gap-2">
                         {order.id.slice(-8)}...
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div>
-                          <div className="text-sm font-medium text-gray-900">{customerName}</div>
-                          <div className="text-sm text-gray-500 truncate max-w-[200px]">{customerEmail}</div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {(order.items || []).length} item{(order.items || []).length !== 1 ? 's' : ''}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        ₦{calculateOrderTotal(order).toLocaleString()}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <StatusBadge status={order.status} />
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                        {formatDate(order.createdAt)}
-                      </td>
-    <td className="px-6 py-4 whitespace-nowrap text-sm">
-  <div className="flex gap-2">
-    <button
-      onClick={() => handleViewOrder(order)}
-      className="bg-blue-50 text-blue-600 px-3 py-2 rounded-lg hover:bg-blue-100 transition-colors flex items-center gap-1"
-    >
-      <Eye className="w-3 h-3" />
-      View
-    </button>
-    <button
-      onClick={() => handleDownloadPDF(order)}
-      className="bg-green-50 text-green-600 px-3 py-2 rounded-lg hover:bg-green-100 transition-colors flex items-center gap-1"
-    >
-      <Download className="w-3 h-3" />
-      PDF
-    </button>
-  </div>
-</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
+                        {isHighlighted && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-blue-500 text-white animate-pulse">
+                            New
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <div>
+                        <div className="text-sm font-medium text-gray-900">{customerName}</div>
+                        <div className="text-sm text-gray-500 truncate max-w-[200px]">{customerEmail}</div>
+                      </div>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {(order.items || []).length} item{(order.items || []).length !== 1 ? 's' : ''}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                      ₦{calculateOrderTotal(order).toLocaleString()}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <StatusBadge status={order.status} />
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      {formatDate(order.createdAt)}
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm">
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => handleViewOrder(order)}
+                          className="bg-blue-50 text-blue-600 px-3 py-2 rounded-lg hover:bg-blue-100 transition-colors flex items-center gap-1"
+                        >
+                          <Eye className="w-3 h-3" />
+                          View
+                        </button>
+                        <button
+                          onClick={() => handleDownloadPDF(order)}
+                          className="bg-green-50 text-green-600 px-3 py-2 rounded-lg hover:bg-green-100 transition-colors flex items-center gap-1"
+                        >
+                          <Download className="w-3 h-3" />
+                          PDF
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
             </table>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ShoppingBag, Package, TrendingUp, Clock, Home, Plus, Settings, LogOut, Menu, X, } from 'lucide-react';
 import ProductsPage from './ProductsPage';
 import OrdersPage from './AdminOrdersPage';
@@ -93,7 +93,7 @@ const Sidebar = ({ activeTab, onTabChange, onClose, notifications, onMarkAsRead,
         <div className="flex items-center">
           <Package className="w-8 h-8 text-blue-600 mr-3" />
           <div>
-            <h1 className="text-xl font-bold text-gray-900">PhoneStore</h1>
+            <h1 className="text-xl font-bold text-gray-900">Exclusive </h1>
             <p className="text-xs text-gray-500">Admin Dashboard</p>
           </div>
         </div>
@@ -132,97 +132,217 @@ const Sidebar = ({ activeTab, onTabChange, onClose, notifications, onMarkAsRead,
   );
 };
 const NotificationBell = ({ notifications, onMarkAsRead, onClearAll }) => {
+   const navigate = useNavigate(); // Add this import at the top
   const [isOpen, setIsOpen] = useState(false);
+   const dropdownRef = useRef(null);
   const unreadCount = notifications.filter(n => !n.read).length;
 
-  const handleMarkAsRead = async (notificationId) => {
+   useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsOpen(false);
+      }
+    };
+
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen]);
+
+
+    const handleMarkAsRead = async (e, notificationId) => {
+    e.stopPropagation();
     await onMarkAsRead(notificationId);
   };
 
-  return (
-    <div className="relative">
+  const handleClearAll = async (e) => {
+    e.stopPropagation();
+    await onClearAll();
+  };
+
+  const handleNotificationClick = async (notification) => {
+    if (!notification.read) {
+      await onMarkAsRead(notification.id);
+    }
+    
+    if (notification.type === 'new_order' && notification.relatedId) {
+      setIsOpen(false);
+      navigate(`/orders?highlight=${notification.relatedId}`);
+    }
+  };
+
+
+return (
+    <div className="relative" ref={dropdownRef}>
+      {/* Bell Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors"
+        className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500"
+        aria-label="Notifications"
       >
         {unreadCount > 0 ? (
-          <BellRing className="w-6 h-6 text-orange-500" />
+          <BellRing className="w-6 h-6 text-orange-500 animate-wiggle" />
         ) : (
           <Bell className="w-6 h-6 text-gray-500" />
         )}
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center">
+          <span className="absolute top-1 -right-1 bg-red-500 text-white text-xs rounded-full h-5 w-5 flex items-center justify-center font-bold shadow-lg animate-pulse">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
       </button>
 
+      {/* Dropdown Panel */}
       {isOpen && (
-        <>
-          <div 
-            className="fixed inset-0 z-10" 
-            onClick={() => setIsOpen(false)}
-          />
-          <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border z-20">
-            <div className="p-4 border-b">
-              <div className="flex items-center justify-between">
-                <h3 className="font-semibold text-gray-900">Notifications</h3>
+        <div className="absolute left-0 mt-3 w-96 bg-white rounded-xl shadow-2xl border border-gray-200 z-50 overflow-hidden">
+          {/* Header */}
+          <div className="px-5 py-4 bg-gradient-to-r from-blue-50 to-indigo-50 border-b border-gray-200 z-10">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900">Notifications</h3>
                 {unreadCount > 0 && (
-                  <button
-                    onClick={onClearAll}
-                    className="text-sm text-blue-600 hover:text-blue-800"
-                  >
-                    Mark all read
-                  </button>
+                  <p className="text-sm text-gray-600 mt-0.5">
+                    {unreadCount} unread notification{unreadCount !== 1 ? 's' : ''}
+                  </p>
                 )}
               </div>
-            </div>
-            
-            <div className="max-h-96 overflow-y-auto">
-              {notifications.length === 0 ? (
-                <div className="p-4 text-center text-gray-500">
-                  No notifications yet
-                </div>
-              ) : (
-                notifications.map((notification) => (
-                  <div
-                    key={notification.id}
-                    className={`p-4 border-b hover:bg-gray-50 cursor-pointer ${
-                      !notification.read ? 'bg-blue-50' : ''
-                    }`}
-                    onClick={() => !notification.read && handleMarkAsRead(notification.id)}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div className={`p-1 rounded-full ${
-                        !notification.read ? 'bg-blue-100' : 'bg-gray-100'
-                      }`}>
-                        <ShoppingBag className="w-4 h-4 text-blue-600" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-gray-900">
-                          {notification.title}
-                        </p>
-                        <p className="text-sm text-gray-600 mt-1">
-                          {notification.message}
-                        </p>
-                        <p className="text-xs text-gray-400 mt-1">
-                          {formatNotificationTime(notification.createdAt?.toDate() || new Date())}
-                        </p>
-                      </div>
-                      {!notification.read && (
-                        <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                      )}
-                    </div>
-                  </div>
-                ))
+              {unreadCount > 0 && (
+                <button
+                  onClick={handleClearAll}
+                  className="text-sm text-blue-600 hover:text-blue-800 font-semibold transition-colors px-3 py-1.5 rounded-lg hover:bg-blue-100"
+                >
+                  Mark all read
+                </button>
               )}
             </div>
           </div>
-        </>
+          
+          {/* Notifications List */}
+          <div className="max-h-[28rem] overflow-y-auto custom-scrollbar">
+            {notifications.length === 0 ? (
+              <div className="p-10 text-center">
+                <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-gray-100 mb-4">
+                  <Bell className="w-8 h-8 text-gray-400" />
+                </div>
+                <h4 className="text-base font-semibold text-gray-900 mb-2">No notifications yet</h4>
+                <p className="text-sm text-gray-500 max-w-xs mx-auto">
+                  You'll be notified when new orders arrive or when there are important updates
+                </p>
+              </div>
+            ) : (
+              <div className="divide-y divide-gray-100">
+                {notifications.map((notification) => (
+                  <div
+                    key={notification.id}
+                    className={`p-4 hover:bg-gray-50 cursor-pointer transition-all duration-200 ${
+                      !notification.read 
+                        ? 'bg-blue-50 border-l-4 border-l-blue-500' 
+                        : 'border-l-4 border-l-transparent'
+                    }`}
+                    onClick={() => handleNotificationClick(notification)}
+                  >
+                    <div className="flex items-start gap-3">
+                      {/* Icon */}
+                      <div className={`flex-shrink-0 p-2.5 rounded-full ${
+                        !notification.read 
+                          ? 'bg-blue-100 ring-2 ring-blue-200' 
+                          : 'bg-gray-100'
+                      }`}>
+                        <ShoppingBag className={`w-5 h-5 ${
+                          !notification.read ? 'text-blue-600' : 'text-gray-600'
+                        }`} />
+                      </div>
+                      
+                      {/* Content */}
+                      <div className="flex-1 min-w-0">
+                        <p className={`text-sm font-semibold mb-1 ${
+                          !notification.read ? 'text-gray-900' : 'text-gray-700'
+                        }`}>
+                          {notification.title}
+                        </p>
+                        <p className="text-sm text-gray-600 leading-relaxed mb-2">
+                          {notification.message}
+                        </p>
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-gray-400 font-medium">
+                            {formatNotificationTime(notification.createdAt?.toDate() || new Date())}
+                          </p>
+                          {!notification.read && (
+                            <span className="text-xs text-blue-600 font-semibold">
+                              NEW
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      
+                      {/* Unread Indicator */}
+                      {!notification.read && (
+                        <div className="flex-shrink-0">
+                          <div className="w-2.5 h-2.5 bg-blue-500 rounded-full shadow-lg"></div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Footer */}
+          {notifications.length > 0 && (
+            <div className="px-4 py-3 bg-gray-50 border-t border-gray-200">
+              <button 
+                onClick={() => {
+                  setIsOpen(false);
+                  // Optional: navigate to a full notifications page
+                  // navigate('/notifications');
+                }}
+                className="w-full text-center text-sm text-blue-600 hover:text-blue-800 font-semibold py-2 rounded-lg hover:bg-blue-50 transition-colors"
+              >
+                View all notifications
+              </button>
+            </div>
+          )}
+        </div>
       )}
+
+      {/* Add this style tag to your component or global CSS */}
+      <style jsx>{`
+        .custom-scrollbar::-webkit-scrollbar {
+          width: 6px;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar-track {
+          background: #f1f1f1;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+          background: #cbd5e1;
+          border-radius: 3px;
+        }
+        
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+          background: #94a3b8;
+        }
+
+        @keyframes wiggle {
+          0%, 100% { transform: rotate(0deg); }
+          25% { transform: rotate(-10deg); }
+          75% { transform: rotate(10deg); }
+        }
+
+        .animate-wiggle {
+          animation: wiggle 0.5s ease-in-out infinite;
+        }
+      `}</style>
     </div>
   );
 };
+
 
 
 // Mobile Header Component
@@ -490,63 +610,72 @@ const Dashboard = () => {
   }, []);
 
   // REPLACE the existing order monitoring effect with this updated version
-  useEffect(() => {
-    const ordersQuery = query(
-      collection(db, 'orders'),
-      orderBy('createdAt', 'desc')
-    );
+useEffect(() => {
+  const ordersQuery = query(
+    collection(db, 'orders'),
+    orderBy('createdAt', 'desc')
+  );
 
-    const unsubscribe = onSnapshot(ordersQuery, (snapshot) => {
-      const currentOrderCount = snapshot.docs.length;
-      
-      // Check if this is not the initial load and we have new orders
-      if (lastOrderCount > 0 && currentOrderCount > lastOrderCount) {
-        const newOrdersCount = currentOrderCount - lastOrderCount;
-        
-        // Get the latest orders
-        const latestOrders = snapshot.docs.slice(0, newOrdersCount).map(doc => {
-          const data = doc.data();
-          const customerName = `${data.shippingInfo?.firstName || ''} ${data.shippingInfo?.lastName || ''}`.trim() || 'Unknown Customer';
-          
-          return {
-            id: doc.id,
-            customerName,
-            total: data.orderSummary?.total || 0,
-            createdAt: data.createdAt?.toDate() || new Date()
-          };
-        });
+  let isInitialLoad = true;
 
-        // Create notifications in database for new orders
-        latestOrders.forEach(order => {
-          createNotification(
-            'New Order Received',
-            `${order.customerName} placed an order worth ₦${order.total.toLocaleString()}`,
-            'new_order',
-            order.id
-          );
-        });
-
-        // Show browser notification if permission is granted
-        if (newOrdersCount === 1) {
-          showBrowserNotification(
-            'New Order Received!',
-            `${latestOrders[0].customerName} placed an order worth ₦${latestOrders[0].total.toLocaleString()}`
-          );
-        } else {
-          showBrowserNotification(
-            'New Orders Received!',
-            `${newOrdersCount} new orders received`
-          );
-        }
-      }
-      
+  const unsubscribe = onSnapshot(ordersQuery, async (snapshot) => {
+    const currentOrderCount = snapshot.docs.length;
+    
+    // Skip notification creation on initial load
+    if (isInitialLoad) {
       setLastOrderCount(currentOrderCount);
-    }, (error) => {
-      console.error('Error listening to orders:', error);
-    });
+      isInitialLoad = false;
+      return;
+    }
+    
+    // Check for new orders
+    if (currentOrderCount > lastOrderCount) {
+      const newOrdersCount = currentOrderCount - lastOrderCount;
+      
+      // Get the latest orders
+      const latestOrders = snapshot.docs.slice(0, newOrdersCount).map(doc => {
+        const data = doc.data();
+        const customerName = `${data.shippingInfo?.firstName || ''} ${data.shippingInfo?.lastName || ''}`.trim() || 'Unknown Customer';
+        
+        return {
+          id: doc.id,
+          customerName,
+          total: data.orderSummary?.total || 0,
+          createdAt: data.createdAt?.toDate() || new Date()
+        };
+      });
 
-    return () => unsubscribe();
-  }, [lastOrderCount]);
+      // Create notifications in database for new orders
+      for (const order of latestOrders) {
+        await createNotification(
+          'New Order Received',
+          `${order.customerName} placed an order worth ₦${order.total.toLocaleString()}`,
+          'new_order',
+          order.id
+        );
+      }
+
+      // Show browser notification
+      if (newOrdersCount === 1) {
+        showBrowserNotification(
+          'New Order Received!',
+          `${latestOrders[0].customerName} placed an order worth ₦${latestOrders[0].total.toLocaleString()}`
+        );
+      } else {
+        showBrowserNotification(
+          'New Orders Received!',
+          `${newOrdersCount} new orders received`
+        );
+      }
+    }
+    
+    setLastOrderCount(currentOrderCount);
+  }, (error) => {
+    console.error('Error listening to orders:', error);
+  });
+
+  return () => unsubscribe();
+}, [lastOrderCount]);
 
   // ADD this effect to request notification permission
   useEffect(() => {
@@ -556,15 +685,37 @@ const Dashboard = () => {
   }, []);
 
   // ADD this helper function
-  const showBrowserNotification = (title, body) => {
-    if ('Notification' in window && Notification.permission === 'granted') {
-      new Notification(title, {
-        body,
-        icon: '/favicon.ico', // Add your app icon path
-        badge: '/favicon.ico',
-      });
-    }
-  };
+const showBrowserNotification = (title, body) => {
+  if (!('Notification' in window)) {
+    console.log('This browser does not support notifications');
+    return;
+  }
+
+  if (Notification.permission === 'granted') {
+    const notification = new Notification(title, {
+      body,
+      icon: '/favicon.ico',
+      badge: '/favicon.ico',
+      tag: 'order-notification',
+      requireInteraction: false,
+      silent: false
+    });
+
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+
+    // Auto close after 5 seconds
+    setTimeout(() => notification.close(), 5000);
+  } else if (Notification.permission !== 'denied') {
+    Notification.requestPermission().then(permission => {
+      if (permission === 'granted') {
+        showBrowserNotification(title, body);
+      }
+    });
+  }
+};
 
   // Event Handlers (keep existing ones and add new notification handlers)
   const handleTabChange = (tabId) => {

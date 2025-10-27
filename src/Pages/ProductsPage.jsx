@@ -18,8 +18,25 @@ const [error, setError] = useState('');
 
   const categories = [
     { value: 'all', label: 'All Categories' },
-    { value: 'smartphone', label: 'Smartphones' },
-    { value: 'accessory', label: 'Accessories' }
+    { value: 'smartphones', label: 'Smartphones' },
+    { value: 'smartwatches', label: 'Smartwatches' },
+    { value: 'tablets', label: 'Tablets' },
+    {
+      value: 'games',
+      label: 'Games'
+    },
+    {
+      values: 'sounds',
+      label: 'Sounds'
+    },
+    {
+      value: 'laptops',
+      label: 'Laptops'
+    },
+    {
+      value: 'home_appliances',
+      label: 'Home Appliances'
+    }
   ];
 
   // Filter products based on search and category
@@ -76,7 +93,7 @@ const filteredProducts = products.filter(product => {
   const ProductModal = ({ isOpen, onClose, product = null }) => {
     const [formData, setFormData] = useState({
       name: product?.name || '',
-      category: product?.category || 'smartphone',
+      category: product?.category || 'smartphones',
       price: product?.price || '',
       stock: product?.stockQuantity || '',
       description: product?.description || '',
@@ -117,7 +134,7 @@ const filteredProducts = products.filter(product => {
     }
     
     onClose();
-    setFormData({ name: '', category: 'smartphone', price: '', stock: '', description: '', status: 'active' });
+    setFormData({ name: '', category: 'smartphones', price: '', stock: '', description: '', status: 'active' });
   } catch (err) {
     console.error('Error updating product:', err);
     alert('Failed to update product');
@@ -154,7 +171,7 @@ const filteredProducts = products.filter(product => {
                 onChange={(e) => setFormData({...formData, category: e.target.value})}
                 className="w-full p-2 border rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
               >
-                <option value="smartphone">Smartphone</option>
+                <option value="smartphones">Smartphones</option>
                 <option value="accessory">Accessory</option>
               </select>
             </div>

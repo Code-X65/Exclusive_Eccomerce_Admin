@@ -98,7 +98,7 @@ export default function AddProductPage({ onProductAdded }) {
     sku: editProduct?.sku || '',
     colors: editProduct?.colors || [],
     storageOptions: editProduct?.storageOptions || [{ capacity: '', price: '' }],
-    specifications: editProduct?.specifications || getDefaultSpecifications(editProduct?.category || 'smartphone'),
+    specifications: editProduct?.specifications || getDefaultSpecifications(editProduct?.category || 'smartphones'),
     features: editProduct?.features || [''],
     warranty: editProduct?.warranty || '',
     boxContents: editProduct?.boxContents || [''],
@@ -383,8 +383,8 @@ const categoryHierarchy = {
       microphones: "Microphones"
     }
   },
-  laptop: {
-    label: 'Laptop',
+  laptops: {
+    label: 'Laptops',
     subcategories: {
       macbook: "Mac Book",
       windows: "Windows"
