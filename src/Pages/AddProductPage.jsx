@@ -5,8 +5,7 @@ import {
   AlertCircle, Loader2
 } from 'lucide-react';
 import { updateDoc, doc, collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { db, storage } from '../Firebase/Firebase';
-import { ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { db,  } from '../Firebase/Firebase';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
